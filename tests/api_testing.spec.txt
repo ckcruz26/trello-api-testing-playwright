@@ -1,0 +1,113 @@
+import { faker } from "@faker-js/faker";
+import { expect, test } from "@playwright/test";
+
+test("GET All Posts", async ({ request }) => {
+  const response = await request.get("posts");
+
+  expect(response.ok()).toBeTruthy();
+  expect(response.status()).toBe(200);
+});
+
+test("GET Specific Post", async ({ request }) => {
+  const response = await request.get("posts/1");
+
+  expect(response.ok()).toBeTruthy();
+  expect(response.status()).toBe(200);
+
+  const body = await response.json();
+
+  // Assert specific fields for clarity
+  expect(body.id).toBe(1);
+  expect(body.userId).toBe(1);
+  expect(body.title).toContain(
+    "sunt aut facere repellat provident occaecati excepturi optio reprehenderit"
+  );
+});
+
+test("GET Non-Existent Post", async ({ request }) => {
+  const response = await request.get("posts/9999");
+  expect(response.status()).toBe(404);
+  expect(response.ok()).toBeFalsy();
+  const body = await response.json();
+  expect(body).toEqual({});
+});
+
+test("POST", async ({ request }) => {
+  const words = faker.lorem.words(3);
+  const num = faker.number.int({ min: 1, max: 10 });
+  const response = await request.post(
+    "https://jsonplaceholder.typicode.com/posts",
+    {
+      data: {
+        title: words,
+        body: "bar",
+        userId: num,
+      },
+      headers: {
+        "Content-type": "application/json; charset=UTF-8",
+      },
+    }
+  );
+
+  // ✅ Check response status
+  expect(response.status()).toBe(201);
+
+  // ✅ Parse JSON response
+  const body = await response.json();
+  console.log("Created Post:", body);
+
+  // ✅ Validate response structure & data
+  expect(body).toMatchObject({
+    title: words,
+    body: "bar",
+    userId: num,
+  });
+
+  // Usually API generates an ID
+  expect(body.id).toBeDefined();
+});
+
+
+test("PUT /posts/1 should update the post", async ({ request }) => {
+  const words = faker.lorem.words(3);
+  const num = faker.number.int({ min: 1, max: 10 });
+
+  const response = await request.put("https://jsonplaceholder.typicode.com/posts/1", {
+    data: {
+      id: 1, // ✅ include id when doing PUT (JSONPlaceholder expects full object)
+      title: words,
+      body: "bar",
+      userId: num,
+    },
+    headers: {
+      "Content-type": "application/json; charset=UTF-8",
+    },
+  });
+
+  expect(response.status()).toBe(200);
+
+  const body = await response.json();
+  console.log("Updated Post:", body);
+
+  // Assertions
+  expect(body).toMatchObject({
+    id: 1,
+    title: words,
+    body: "bar",
+    userId: num,
+  });
+});
+
+
+test("DELETE /posts/1 should delete the post", async ({ request }) => {
+  const response = await request.delete("https://jsonplaceholder.typicode.com/posts/1");
+
+  // JSONPlaceholder returns 200 for delete
+  expect(response.status()).toBe(200);
+
+  // Optional: check response body
+  const body = await response.text(); // DELETE usually returns empty string
+  console.log("Delete Response:", body);
+
+  expect(body).toBe("{}"); // assert na empty response
+});
